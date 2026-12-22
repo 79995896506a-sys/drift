@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Mountain Drift 3D ♡</title>
+<style>
+  html, body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#0a0f1a;
+    font-family:"Comic Sans MS","Segoe UI",system-ui,sans-serif;
+    -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent;
+    touch-action:none; }
+  #game { display:block; width:100%; height:100%; touch-action:none; }
+
+  #hud { position:fixed; top:10px; left:10px; right:10px;
+    display:flex; gap:8px; pointer-events:none; align-items:flex-start;
+    flex-wrap:wrap; z-index:10; }
+  .pill { background:rgba(255,255,255,0.88); border:2px solid #7AF0FF;
+    box-shadow:0 0 14px rgba(122,240,255,0.8); border-radius:999px;
+    padding:6px 14px; color:#1A0F2E; font-weight:800; backdrop-filter:blur(6px); }
+  .pill .label { font-size:9px; opacity:0.65; letter-spacing:1px; margin-right:4px; }
+  .pill .value { font-size:16px; }
+  #comboPill { border-color:#FF7AB8; box-shadow:0 0 15px rgba(255,122,168,0.9); }
+  #comboPill .value { color:#D5006D; }
+
+  #startScreen { position:fixed; inset:0;
+    background:linear-gradient(135deg,#1a0f2e 0%,#2d1a4a 50%,#1a2a4a 100%);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    z-index:100; padding:20px; overflow-y:auto; }
+  #startScreen h1 { color:#7AF0FF; font-size:32px; margin:0 0 6px;
+    text-shadow:0 0 20px #7AF0FF, 0 0 40px #FF7AB8; text-align:center; letter-spacing:2px; }
+  #startScreen p { color:#FF7AB8; margin:0 0 20px; font-size:13px; text-align:center; }
+  .car-selector { display:grid; grid-template-columns:repeat(4,1fr); gap:8px;
+    margin-bottom:20px; max-width:540px; width:100%; }
+  @media (max-width:480px){ .car-selector { grid-template-columns:repeat(2,1fr); } }
+  .car-item { padding:8px 4px; border-radius:14px; background:rgba(255,255,255,0.08);
+    border:2px solid rgba(122,240,255,0.3); cursor:pointer; text-align:center;
+    color:#fff; font-weight:700; font-size:11px; transition:all 0.15s; }
+  .car-item.selected { border-color:#7AF0FF; background:rgba(122,240,255,0.2);
+    box-shadow:0 0 20px rgba(122,240,255,0.6); transform:scale(1.03); }
+  .car-swatch { width:42px; height:20px; border-radius:5px; margin:0 auto 5px;
+    border:1px solid rgba(255,255,255,0.3); }
+  #playBtn { padding:14px 44px; font-size:19px; font-weight:800; border-radius:999px;
+    border:none; cursor:pointer; background:linear-gradient(180deg,#FF86C8,#B06BFF);
+    color:#fff; font-family:inherit; letter-spacing:1px;
+    box-shadow:0 0 20px rgba(255,134,200,0.8), 0 7px 0 #8F4FD6; transition:transform 0.1s; }
+  #playBtn:active { transform:translateY(4px); box-shadow:0 0 20px rgba(255,134,200,0.8), 0 3px 0 #8F4FD6; }
+
+  #controls { position:fixed; bottom:20px; left:0; right:0; display:none;
+    justify-content:space-between; padding:0 16px; pointer-events:none; z-index:10; }
+  #controls.show { display:flex; }
+  .btn-group { display:flex; gap:10px; pointer-events:auto; }
+  .ctrl-btn { width:68px; height:68px; border-radius:50%; background:rgba(255,255,255,0.18);
+    border:2px solid #7AF0FF; color:#fff; font-size:22px; font-weight:800;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+    user-select:none; backdrop-filter:blur(10px);
+    box-shadow:0 0 18px rgba(122,240,255,0.5); transition:all 0.08s; }
+  .ctrl-btn.active { background:rgba(122,240,255,0.55);
+    box-shadow:0 0 30px rgba(122,240,255,0.9); transform:scale(0.95); }
+  .ctrl-btn.gas { border-color:#7EFFC1; }
+  .ctrl-btn.gas.active { background:rgba(126,255,193,0.5); }
+  .ctrl-btn.brake { border-color:#FF7AB8; font-size:11px; letter-spacing:1px; }
+  .ctrl-btn.brake.active { background:rgba(255,122,168,0.55); }
+
+  #loading { position:fixed; inset:0; background:#1a0f2e;
+    display:flex; align-items:center; justify-content:center;
+    color:#7AF0FF; font-size:18px; font-weight:800; z-index:999; }
+</style>
+</head>
+<body>
+
+<div id="loading">Загрузка горного серпантина... ♡</div>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="pill"><span class="label">SCORE</span><span class="value" id="score">0</span></div>
+  <div class="pill"><span class="label">BEST</span><span class="value" id="best">0</span></div>
+  <div class="pill"><span class="label">SPEED</span><span class="value" id="speed">0</span></div>
+  <div class="pill" id="comboPill" style="display:none"><span class="label">COMBO</span><span class="value" id="combo">×1.0</span></div>
+</div>
+
+<div id="controls">
+  <div class="btn-group">
+    <div class="ctrl-btn" id="btnLeft">◀</div>
+    <div class="ctrl-btn" id="btnRight">▶</div>
+  </div>
+  <div class="btn-group">
+    <div class="ctrl-btn gas" id="btnGas">▲</div>
+    <div class="ctrl-btn brake" id="btnBrake">DRIFT</div>
+  </div>
+</div>
+
+<div id="startScreen" style="display:none">
+  <h1>MOUNTAIN DRIFT 3D ♡</h1>
+  <p>Выбери JDM легенду и жми PLAY, senpai~</p>
+  <div class="car-selector" id="carSelector"></div>
+  <button id="playBtn">PLAY ♡</button>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ── JDM модели (опционально) ─────────────────────
+let JDM = null;
+try {
+  JDM = await import('./jdm-legends.js');
+  console.log('[Mountain Drift] JDM models loaded ♡');
+} catch (e) {
+  console.warn('[Mountain Drift] jdm-legends.js не найден — fallback на коробки');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  CARS — для селектора (цвета синхронизированы с JDM)
+// ═══════════════════════════════════════════════════════════
+const CARS = [
+  { name:'Skyline R34', desc:'Bayside Blue', color:0x1678c8, rimColor:0xE5E5E5, wheelRadius:0.42,
+    bodyL:4.65, bodyW:1.86, bodyH:0.55, cabinL:1.9, cabinH:0.55, cabinZ:0, hoodL:1.5, trunkL:1.0,
+    wing:'big', taillights:'round4', headlights:'rect', hoodScoop:false, roofColor:null, grille:true },
+  { name:'Supra A80', desc:'Orange', color:0xf07818, rimColor:0xE5E5E5, wheelRadius:0.44,
+    bodyL:4.52, bodyW:1.81, bodyH:0.62, cabinL:2.0, cabinH:0.46, cabinZ:0.1, hoodL:1.6, trunkL:0.5,
+    wing:'supra', taillights:'round2', headlights:'round', hoodScoop:false, roofColor:null, grille:false },
+  { name:'RX-7 FD', desc:'Vintage Red', color:0x9f252b, rimColor:0xE5E5E5, wheelRadius:0.42,
+    bodyL:4.29, bodyW:1.76, bodyH:0.55, cabinL:1.6, cabinH:0.48, cabinZ:0.15, hoodL:1.6, trunkL:0.6,
+    wing:'small', taillights:'round2', headlights:'round', hoodScoop:false, roofColor:null, grille:false },
+  { name:'NSX NA1', desc:'Championship White', color:0xe9e9e5, rimColor:0xC0C0C0, wheelRadius:0.42,
+    bodyL:4.43, bodyW:1.81, bodyH:0.52, cabinL:1.5, cabinH:0.45, cabinZ:-0.35, hoodL:1.2, trunkL:1.6,
+    wing:'none', taillights:'bar', headlights:'rect', hoodScoop:false, roofColor:0x101010, grille:false },
+  { name:'Silvia S15', desc:'Lightning Yellow', color:0xe5c51d, rimColor:0xE5E5E5, wheelRadius:0.42,
+    bodyL:4.45, bodyW:1.73, bodyH:0.55, cabinL:1.7, cabinH:0.52, cabinZ:0.05, hoodL:1.4, trunkL:0.9,
+    wing:'small', taillights:'round2', headlights:'round', hoodScoop:false, roofColor:null, grille:false },
+  { name:'WRX STI', desc:'Rally Blue + Gold', color:0x174caa, rimColor:0xD4AF37, wheelRadius:0.44,
+    bodyL:4.46, bodyW:1.74, bodyH:0.6, cabinL:2.0, cabinH:0.58, cabinZ:0, hoodL:1.4, trunkL:1.1,
+    wing:'supra', taillights:'round4', headlights:'rect', hoodScoop:true, roofColor:null, grille:true },
+  { name:'Evo IX', desc:'Solid Red', color:0xb51e26, rimColor:0xE5E5E5, wheelRadius:0.44,
+    bodyL:4.49, bodyW:1.77, bodyH:0.6, cabinL:2.0, cabinH:0.58, cabinZ:0, hoodL:1.4, trunkL:1.1,
+    wing:'big', taillights:'round4', headlights:'rect', hoodScoop:true, roofColor:null, grille:true },
+  { name:'350Z', desc:'Silver', color:0xb9bec4, rimColor:0xE5E5E5, wheelRadius:0.44,
+    bodyL:4.31, bodyW:1.81, bodyH:0.55, cabinL:1.6, cabinH:0.46, cabinZ:0.15, hoodL:1.7, trunkL:0.7,
+    wing:'small', taillights:'bar', headlights:'rect', hoodScoop:false, roofColor:null, grille:false }
+];
+let selectedCar = 0;
+
+// ═══════════════════════════════════════════════════════════
+//  RENDERER / SCENE / CAMERA
+// ═══════════════════════════════════════════════════════════
+const canvas = document.getElementById('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xA0C8E8);
+scene.fog = new THREE.Fog(0xA0C8E8, 90, 420);
+
+const camera = new THREE.PerspectiveCamera(65, window.innerWidth/window.innerHeight, 0.1, 900);
+
+window.addEventListener('resize', () => {
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+});
+
+const hemi = new THREE.HemisphereLight(0xFFFFFF, 0x4A6B4A, 1.0);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xFFF5E0, 1.7);
+sun.position.set(60, 100, 40);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -70;
+sun.shadow.camera.right = 70;
+sun.shadow.camera.top = 70;
+sun.shadow.camera.bottom = -70;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 200;
+sun.shadow.bias = -0.0005;
+scene.add(sun);
+scene.add(sun.target);
+
+// ═══════════════════════════════════════════════════════════
+//  ДОРОГА-СЕРПАНТИН
+// ═══════════════════════════════════════════════════════════
+const roadWaypoints = [
+  new THREE.Vector3( 60, 0,   0),
+  new THREE.Vector3( 40, 0,  50),
+  new THREE.Vector3(  0, 0,  80),
+  new THREE.Vector3(-50, 0,  60),
+  new THREE.Vector3(-80, 0,   0),
+  new THREE.Vector3(-60, 0, -50),
+  new THREE.Vector3(-20, 0, -80),
+  new THREE.Vector3( 30, 0, -70),
+  new THREE.Vector3( 70, 0, -40),
+  new THREE.Vector3( 80, 0,  10)
+];
+const roadCurve = new THREE.CatmullRomCurve3(roadWaypoints, true, 'catmullrom', 0.5);
+const ROAD_HALF = 7;
+const ROAD_WIDTH = 14;
+
+const ROAD_SAMPLES = 300;
+const roadSamples = [];
+for (let i = 0; i < ROAD_SAMPLES; i++) {
+  roadSamples.push(roadCurve.getPoint(i / ROAD_SAMPLES));
+}
+
+function nearestRoadIndex(x, z) {
+  let bi = 0, bd = Infinity;
+  for (let i = 0; i < roadSamples.length; i++) {
+    const p = roadSamples[i];
+    const dx = p.x - x, dz = p.z - z;
+    const d = dx*dx + dz*dz;
+    if (d < bd) { bd = d; bi = i; }
+  }
+  return bi;
+}
+
+function makeRoadTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#28282f'; g.fillRect(0, 0, 64, 256);
+  for (let i = 0; i < 600; i++) {
+    const x = Math.random()*64, y = Math.random()*256;
+    const v = 35 + Math.random()*30;
+    g.fillStyle = `rgba(${v},${v},${v+5},0.4)`;
+    g.fillRect(x, y, 2, 2);
+  }
+  g.fillStyle = '#FFFFFF';
+  for (let y = 0; y < 256; y += 64) g.fillRect(30, y + 10, 4, 32);
+  g.fillStyle = '#FFC800';
+  g.fillRect(3, 0, 3, 256);
+  g.fillRect(58, 0, 3, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return tex;
+}
+
+function buildRoadMesh() {
+  const positions = [], normals = [], uvs = [], indices = [];
+  const COUNT = 300;
+  for (let i = 0; i <= COUNT; i++) {
+    const t = i / COUNT;
+    const p = roadCurve.getPoint(t);
+    const tangent = roadCurve.getTangent(t);
+    const side = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+    const left  = new THREE.Vector3(p.x + side.x * ROAD_WIDTH/2, 0.06, p.z + side.z * ROAD_WIDTH/2);
+    const right = new THREE.Vector3(p.x - side.x * ROAD_WIDTH/2, 0.06, p.z - side.z * ROAD_WIDTH/2);
+    positions.push(left.x, left.y, left.z);
+    positions.push(right.x, right.y, right.z);
+    normals.push(0, 1, 0, 0, 1, 0);
+    uvs.push(0, t*40);
+    uvs.push(1, t*40);
+    if (i < COUNT) {
+      const a = i*2, b = a+1, c = a+2, d = a+3;
+      indices.push(a,b,c, c,b,d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  const mat = new THREE.MeshStandardMaterial({
+    map: makeRoadTexture(), roughness: 0.85, metalness: 0.05
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+scene.add(buildRoadMesh());
+
+function buildGuardrails() {
+  const railMat = new THREE.MeshStandardMaterial({ color: 0xCCCCCC, metalness: 0.7, roughness: 0.4 });
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x888888, metalness: 0.5, roughness: 0.5 });
+  const STEP = 6;
+  for (let i = 0; i < ROAD_SAMPLES; i += STEP) {
+    const p = roadSamples[i];
+    const tangent = roadCurve.getTangent(i / ROAD_SAMPLES);
+    const side = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+    const i2 = (i + STEP) % ROAD_SAMPLES;
+    const p2 = roadSamples[i2];
+    const tangent2 = roadCurve.getTangent(i2 / ROAD_SAMPLES);
+    const side2 = new THREE.Vector3(-tangent2.z, 0, tangent2.x).normalize();
+    for (const dir of [-1, 1]) {
+      const gx = ROAD_WIDTH / 2 + 0.6;
+      const px  = p.x + side.x * gx * dir;
+      const pz  = p.z + side.z * gx * dir;
+      const px2 = p2.x + side2.x * gx * dir;
+      const pz2 = p2.z + side2.z * gx * dir;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.7, 6), postMat);
+      post.position.set(px, 0.35, pz);
+      scene.add(post);
+      const dx = px2 - px, dz = pz2 - pz;
+      const len = Math.hypot(dx, dz);
+      if (len > 0.1) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(len, 0.09, 0.07), railMat);
+        rail.position.set((px+px2)/2, 0.65, (pz+pz2)/2);
+        rail.rotation.y = Math.atan2(dx, dz);
+        scene.add(rail);
+      }
+    }
+  }
+}
+buildGuardrails();
+
+function makeGroundTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#3A5A3A'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 500; i++) {
+    const x = Math.random()*512, y = Math.random()*512;
+    const r = 8 + Math.random()*30;
+    const gr = 55 + Math.random()*45, gg = 90 + Math.random()*45, gb = 55 + Math.random()*30;
+    g.fillStyle = `rgba(${gr},${gg},${gb},0.55)`;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI*2); g.fill();
+  }
+  for (let i = 0; i < 150; i++) {
+    const x = Math.random()*512, y = Math.random()*512;
+    const r = 14 + Math.random()*40;
+    g.fillStyle = `rgba(230,242,255,${0.25 + Math.random()*0.4})`;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI*2); g.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(20, 20);
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return tex;
+}
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(1400, 1400),
+  new THREE.MeshStandardMaterial({ map: makeGroundTexture(), roughness: 0.95 })
+);
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// ═══════════════════════════════════════════════════════════
+//  ГОРЫ / ДЕРЕВЬЯ / КАМНИ
+// ═══════════════════════════════════════════════════════════
+function createMountain(size, seed) {
+  const geo = new THREE.ConeGeometry(size, size * 1.55, 8, 5);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const hNorm = (y + size * 0.775) / (size * 1.55);
+    const rnd = Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453;
+    const r = rnd - Math.floor(rnd);
+    const factor = 0.85 + r * 0.3;
+    pos.setX(i, x * factor);
+    pos.setZ(i, z * factor);
+    const base = 0.30 + hNorm * 0.28;
+    const snow = hNorm > 0.62 ? Math.min(1, (hNorm - 0.62) / 0.35) : 0;
+    colors[i*3]   = base + snow * 0.68;
+    colors[i*3+1] = base + snow * 0.68;
+    colors[i*3+2] = base + snow * 0.72;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    vertexColors: true, flatShading: true, roughness: 0.92
+  }));
+}
+
+function placeMountains() {
+  const tiers = [
+    { count: 28, dMin: 40,  dMax: 110, sMin: 45,  sMax: 80  },
+    { count: 30, dMin: 130, dMax: 240, sMin: 90,  sMax: 150 },
+    { count: 22, dMin: 260, dMax: 420, sMin: 150, sMax: 240 }
+  ];
+  tiers.forEach((tier, ti) => {
+    for (let i = 0; i < tier.count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const dist = tier.dMin + Math.random() * (tier.dMax - tier.dMin);
+      const size = tier.sMin + Math.random() * (tier.sMax - tier.sMin);
+      const x = Math.cos(a) * dist;
+      const z = Math.sin(a) * dist;
+      let tooClose = false;
+      for (let j = 0; j < roadSamples.length; j += 6) {
+        const p = roadSamples[j];
+        if ((p.x - x)*(p.x - x) + (p.z - z)*(p.z - z) < (size * 0.6) * (size * 0.6)) {
+          tooClose = true; break;
+        }
+      }
+      if (tooClose) continue;
+      const m = createMountain(size, ti * 1000 + i * 13.7 + Math.random() * 100);
+      m.position.set(x, size * 0.775, z);
+      m.rotation.y = Math.random() * Math.PI * 2;
+      m.castShadow = ti < 1;
+      m.receiveShadow = true;
+      scene.add(m);
+    }
+  });
+}
+placeMountains();
+
+function createTree() {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.22, 1.1, 6),
+    new THREE.MeshStandardMaterial({ color: 0x4A3020, flatShading: true })
+  );
+  trunk.position.y = 0.55;
+  trunk.castShadow = true;
+  g.add(trunk);
+  const folMat = new THREE.MeshStandardMaterial({ color: 0x2D5A3A, flatShading: true, roughness: 0.9 });
+  for (let i = 0; i < 3; i++) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.5 - i * 0.35, 1.3, 7), folMat);
+    cone.position.y = 1.2 + i * 0.7;
+    cone.castShadow = true;
+    g.add(cone);
+  }
+  const snow = new THREE.Mesh(
+    new THREE.ConeGeometry(0.55, 0.55, 7),
+    new THREE.MeshStandardMaterial({ color: 0xF0F8FF, flatShading: true, roughness: 0.85 })
+  );
+  snow.position.y = 3.0;
+  g.add(snow);
+  return g;
+}
+
+function createRock(size) {
+  const r = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(size, 0),
+    new THREE.MeshStandardMaterial({ color: 0x5A5A66, flatShading: true, roughness: 0.9 })
+  );
+  r.position.y = size * 0.5;
+  r.rotation.set(Math.random()*6, Math.random()*6, Math.random()*6);
+  r.castShadow = true;
+  r.receiveShadow = true;
+  return r;
+}
+
+function placeRoadScenery() {
+  for (let i = 0; i < ROAD_SAMPLES; i += 4) {
+    const p = roadSamples[i];
+    const tangent = roadCurve.getTangent(i / ROAD_SAMPLES);
+    const side = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+    for (const dir of [-1, 1]) {
+      if (Math.random() < 0.5) {
+        const d = 10 + Math.random() * 20;
+        const x = p.x + side.x * d * dir;
+        const z = p.z + side.z * d * dir;
+        const tree = createTree();
+        tree.position.set(x, 0, z);
+        tree.rotation.y = Math.random() * Math.PI * 2;
+        tree.scale.setScalar(0.7 + Math.random() * 0.8);
+        scene.add(tree);
+      }
+      if (Math.random() < 0.3) {
+        const d = 8 + Math.random() * 12;
+        const x = p.x + side.x * d * dir;
+        const z = p.z + side.z * d * dir;
+        const rock = createRock(0.4 + Math.random() * 1.3);
+        rock.position.set(x, 0, z);
+        scene.add(rock);
+      }
+    }
+  }
+}
+placeRoadScenery();
+
+// ═══════════════════════════════════════════════════════════
+//  FALLBAC
